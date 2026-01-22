@@ -39,7 +39,13 @@ export default function AdminDashboard() {
   
   // Data States
   const [employees, setEmployees] = useState<Employee[]>(() => readJsonFromStorage<Employee[]>('employees_data', defaultEmployees));
-  const [prizesConfig, setPrizesConfig] = useState<PrizeConfig[]>(() => readJsonFromStorage<PrizeConfig[]>('prizesConfig', PRIZES));
+  const [prizesConfig, setPrizesConfig] = useState<PrizeConfig[]>(() => {
+    const saved = readJsonFromStorage<PrizeConfig[]>('prizesConfig', PRIZES);
+    return saved.map(p => {
+        const defaultPrize = PRIZES.find(dp => dp.id === p.id);
+        return defaultPrize ? { ...p, name: defaultPrize.name } : p;
+    });
+  });
   const [winners, setWinners] = useState<(Employee & { prize: PrizeType })[]>(() =>
     readJsonFromStorage<(Employee & { prize: PrizeType })[]>('winners', [])
   );
@@ -56,7 +62,7 @@ export default function AdminDashboard() {
   // Confirmation State
   const [confirmState, setConfirmState] = useState<{
     isOpen: boolean;
-    type: 'DELETE_WINNER' | 'DELETE_EMPLOYEE' | 'RESET_DEFAULT' | 'RESET_GAME' | 'IMPORT_OVERWRITE' | 'ALERT' | null;
+    type: 'DELETE_WINNER' | 'DELETE_EMPLOYEE' | 'RESET_DEFAULT' | 'RESET_GAME' | 'RESET_PRIZES' | 'IMPORT_OVERWRITE' | 'ALERT' | null;
     data: ConfirmData;
     title: string;
     message: string;
@@ -168,6 +174,15 @@ export default function AdminDashboard() {
             window.dispatchEvent(new StorageEvent('storage', {
                 key: 'winners',
                 newValue: JSON.stringify([])
+            }));
+            break;
+        }
+        case 'RESET_PRIZES': {
+            setPrizesConfig(PRIZES);
+            localStorage.setItem('prizesConfig', JSON.stringify(PRIZES));
+            window.dispatchEvent(new StorageEvent('storage', {
+                key: 'prizesConfig',
+                newValue: JSON.stringify(PRIZES)
             }));
             break;
         }
@@ -532,7 +547,22 @@ export default function AdminDashboard() {
                         </button>
                     </div>
 
-                    <h3 className="text-xl font-bold text-blue-200 mb-6">Cấu Hình Số Lượng Giải Thưởng</h3>
+                    <div className="flex items-center justify-between mb-6">
+                        <h3 className="text-xl font-bold text-blue-200">Cấu Hình Số Lượng Giải Thưởng</h3>
+                        <button
+                            onClick={() => setConfirmState({
+                                isOpen: true,
+                                type: 'RESET_PRIZES',
+                                data: null,
+                                title: 'Khôi phục mặc định',
+                                message: 'Bạn có muốn khôi phục cấu hình giải thưởng về mặc định không?'
+                            })}
+                            className="text-sm text-blue-400 hover:text-blue-300 hover:underline transition-colors flex items-center gap-1"
+                        >
+                            <RotateCcw size={14} />
+                            Khôi phục mặc định
+                        </button>
+                    </div>
                     {prizesConfig.map((prize, idx) => (
                         <div key={prize.id} className="bg-white/5 p-6 rounded-xl flex items-center justify-between border border-white/5">
                             <label className="text-lg text-blue-200 font-medium">{prize.name}</label>
