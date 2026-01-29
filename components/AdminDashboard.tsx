@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { employees as defaultEmployees, PRIZES, type PrizeType, type Employee, type PrizeConfig } from '@/data/employees';
-import { Settings, Download, RotateCcw, Plus, Trash2, FileSpreadsheet, Search, RefreshCw, Edit2, Check, X, Trophy, AlertTriangle } from 'lucide-react';
+import { Settings, Download, RotateCcw, Plus, Trash2, FileSpreadsheet, Search, RefreshCw, Edit2, Check, X, Trophy, AlertTriangle, Gamepad2 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { cn } from '@/lib/utils';
 
@@ -34,8 +34,18 @@ function getFirstValue(row: Record<string, unknown>, keys: string[]): string {
   return '';
 }
 
+function sendGameControl(action: string, value: unknown) {
+  if (typeof window === 'undefined') return;
+  const control = { action, value, timestamp: Date.now() };
+  localStorage.setItem('gameControl', JSON.stringify(control));
+  window.dispatchEvent(new StorageEvent('storage', {
+      key: 'gameControl',
+      newValue: JSON.stringify(control)
+  }));
+}
+
 export default function AdminDashboard() {
-  const [activeTab, setActiveTab] = useState<'employees' | 'prizes' | 'winners'>('employees');
+  const [activeTab, setActiveTab] = useState<'employees' | 'prizes' | 'winners' | 'controls'>('employees');
   
   // Data States
   const [employees, setEmployees] = useState<Employee[]>(() => readJsonFromStorage<Employee[]>('employees_data', defaultEmployees));
@@ -245,9 +255,12 @@ export default function AdminDashboard() {
       const newEmployees: Employee[] = data
         .map((row, index) => ({
           id: getFirstValue(row, ['id', 'ID']) || String(Date.now() + index),
-          code: getFirstValue(row, ['code', 'Code', 'Mã NV']),
-          name: getFirstValue(row, ['name', 'Name', 'Họ Tên']),
-          department: getFirstValue(row, ['department', 'Department', 'Phòng Ban']),
+          code: (() => {
+            const rawCode = getFirstValue(row, ['code', 'Code', 'Mã NV', 'Ma NV', 'Ma nv', 'Mã nv', 'MNV']);
+            return rawCode.length > 3 ? rawCode.slice(-3) : rawCode;
+          })(),
+          name: getFirstValue(row, ['name', 'Name', 'Họ Tên', 'Họ tên', 'Ho ten', 'Họ và tên', 'Tên']),
+          department: getFirstValue(row, ['department', 'Department', 'Phòng Ban', 'Phòng ban', 'Phong ban', 'Bộ phận']),
         }))
         .filter(e => e.code && e.name); // Basic validation
 
@@ -401,6 +414,18 @@ export default function AdminDashboard() {
                 )}
             >
                 Danh Sách Trúng Thưởng ({winners.length})
+            </button>
+            <button
+                onClick={() => setActiveTab('controls')}
+                className={cn(
+                    "px-6 py-3 rounded-t-xl font-bold transition-all relative top-[1px] flex items-center gap-2",
+                    activeTab === 'controls' 
+                        ? "bg-white/10 text-white border border-white/10 border-b-[#002855]" 
+                        : "text-white/50 hover:text-white hover:bg-white/5"
+                )}
+            >
+                <Gamepad2 size={18} />
+                Điều Khiển
             </button>
         </div>
 
@@ -629,7 +654,7 @@ export default function AdminDashboard() {
                         )}
                     </div>
                 </div>
-            ) : (
+            ) : activeTab === 'winners' ? (
                 <div className="space-y-6">
                     <div className="flex justify-between items-center mb-6">
                         <h3 className="text-xl font-bold text-blue-200 flex items-center gap-3">
@@ -687,7 +712,72 @@ export default function AdminDashboard() {
                         )}
                     </div>
                 </div>
-            )}
+            ) : activeTab === 'controls' ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    {/* Prize Selection */}
+                    <div className="space-y-6">
+                        <h3 className="text-xl font-bold text-white flex items-center gap-2">
+                            <Trophy className="text-yellow-400" />
+                            Chọn Giải Thưởng Đang Quay
+                        </h3>
+                        <div className="grid grid-cols-1 gap-3">
+                            {prizesConfig.map(prize => (
+                                <button
+                                    key={prize.id}
+                                    onClick={() => sendGameControl('SET_PRIZE', prize.id)}
+                                    className="p-4 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-left flex justify-between items-center transition-all hover:border-blue-400 group">
+                                    <span className="font-bold text-lg group-hover:text-blue-300 transition-colors">{prize.name}</span>
+                                    <span className="text-sm bg-black/20 px-2 py-1 rounded text-white/50">
+                                        {prize.maxSpins} giải
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* View Controls */}
+                    <div className="space-y-6">
+                        <h3 className="text-xl font-bold text-white flex items-center gap-2">
+                            <Settings className="text-blue-400" />
+                            Điều Khiển Hiển Thị
+                        </h3>
+                        
+                        <div className="space-y-4">
+                            <div className="bg-white/5 p-6 rounded-xl border border-white/10 space-y-4">
+                                <h4 className="font-bold text-blue-200">Danh Sách Giải Hiện Tại</h4>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <button
+                                        onClick={() => sendGameControl('SET_VIEW_SELECTED', true)}
+                                        className="p-3 bg-blue-600/20 hover:bg-blue-600/40 text-blue-300 border border-blue-500/30 rounded-lg transition-all font-bold">
+                                        Mở Rộng
+                                    </button>
+                                    <button
+                                        onClick={() => sendGameControl('SET_VIEW_SELECTED', false)}
+                                        className="p-3 bg-white/5 hover:bg-white/10 text-white/50 border border-white/10 rounded-lg transition-all">
+                                        Thu Gọn
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="bg-white/5 p-6 rounded-xl border border-white/10 space-y-4">
+                                <h4 className="font-bold text-yellow-200">Bảng Vinh Danh (Tất Cả)</h4>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <button
+                                        onClick={() => sendGameControl('SET_VIEW_ALL', true)}
+                                        className="p-3 bg-yellow-600/20 hover:bg-yellow-600/40 text-yellow-300 border border-yellow-500/30 rounded-lg transition-all font-bold">
+                                        Hiển Thị
+                                    </button>
+                                    <button
+                                        onClick={() => sendGameControl('SET_VIEW_ALL', false)}
+                                        className="p-3 bg-white/5 hover:bg-white/10 text-white/50 border border-white/10 rounded-lg transition-all">
+                                        Ẩn
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            ) : null}
         </div>
       </div>
 

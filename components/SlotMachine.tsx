@@ -17,8 +17,9 @@ const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 const REPEATS = 6;
 
 export default function SlotMachine({ targetNumber, isSpinning, stopRequested, onSpinEnd, className }: SlotMachineProps) {
-  const cleanTarget = targetNumber.padStart(3, '0');
-  const digits = useMemo(() => cleanTarget.split('').map(Number), [cleanTarget]);
+  // Enforce exactly 3 digits: take last 3 chars, pad with 0 if needed
+  const cleanTarget = targetNumber.slice(-3).padStart(3, '0');
+  const digits = useMemo(() => cleanTarget.split('').map(n => isNaN(parseInt(n)) ? 0 : parseInt(n)), [cleanTarget]);
   const [stopStage, setStopStage] = useState(0);
   const stopTimeoutsRef = useRef<number[]>([]);
 

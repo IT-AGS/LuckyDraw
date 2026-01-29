@@ -224,11 +224,29 @@ export default function LuckyDraw({ enableConfig = false }: LuckyDrawProps) {
           console.error('Failed to parse spin settings update', error);
         }
       }
+
+      if (e.key === 'gameControl' && e.newValue) {
+        try {
+          const control = JSON.parse(e.newValue);
+          if (control.action === 'SET_PRIZE') {
+             // Only allow changing prize if not spinning
+             if (!isSpinning) setSelectedPrize(control.value);
+          } else if (control.action === 'SET_VIEW_SELECTED') {
+             setShowSelectedPrizeList(control.value);
+             if (control.value) setShowAllWinners(false);
+          } else if (control.action === 'SET_VIEW_ALL') {
+             setShowAllWinners(control.value);
+             if (control.value) setShowSelectedPrizeList(false);
+          }
+        } catch (error) {
+          console.error('Failed to parse game control', error);
+        }
+      }
     };
 
     window.addEventListener('storage', handleStorageChange);
     return () => window.removeEventListener('storage', handleStorageChange);
-  }, []);
+  }, [isSpinning]);
 
   useEffect(() => {
     const updateScale = () => {
