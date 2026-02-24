@@ -9,7 +9,7 @@ export interface Employee {
 
 export const employees: Employee[] = employeesData as Employee[];
 
-export type PrizeType = 'SPECIAL' | 'FIRST' | 'SECOND' | 'THIRD';
+export type PrizeType = 'GRAND' | 'SPECIAL' | 'FIRST' | 'SECOND' | 'THIRD';
 
 export interface PrizeConfig {
   id: PrizeType;
@@ -18,6 +18,7 @@ export interface PrizeConfig {
 }
 
 export const PRIZES: PrizeConfig[] = [
+  { id: 'GRAND', name: 'GIẢI ĐẶC BIỆT', maxSpins: 1 },
   { id: 'SPECIAL', name: 'GIẢI NHẤT', maxSpins: 1 },
   { id: 'FIRST', name: 'GIẢI NHÌ', maxSpins: 2 },
   { id: 'SECOND', name: 'GIẢI BA', maxSpins: 3 },

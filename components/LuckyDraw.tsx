@@ -29,6 +29,7 @@ function readJsonFromStorage<T>(key: string, fallback: T): T {
 
 function getSpinCountsFromWinners(nextWinners: Winner[]): Record<PrizeType, number> {
   const counts: Record<PrizeType, number> = {
+    GRAND: 0,
     SPECIAL: 0,
     FIRST: 0,
     SECOND: 0,
@@ -145,7 +146,7 @@ export default function LuckyDraw({ enableConfig = false }: LuckyDrawProps) {
   const [prizesConfig, setPrizesConfig] = useState<PrizeConfig[]>(() => readJsonFromStorage<PrizeConfig[]>('prizesConfig', PRIZES));
   const [enableKeyboard, setEnableKeyboard] = useState(() => readJsonFromStorage<boolean>('enableKeyboard', true));
   const [showConfig, setShowConfig] = useState(false);
-  const [selectedPrize, setSelectedPrize] = useState<PrizeType>('SPECIAL');
+  const [selectedPrize, setSelectedPrize] = useState<PrizeType>('GRAND');
   const [spinSettings, setSpinSettings] = useState<{ stopMode: 'manual' | 'auto'; autoStopMs: number }>(() =>
     readJsonFromStorage<{ stopMode: 'manual' | 'auto'; autoStopMs: number }>('spinSettings', { stopMode: 'manual', autoStopMs: 3500 })
   );
@@ -165,6 +166,65 @@ export default function LuckyDraw({ enableConfig = false }: LuckyDrawProps) {
   const autoStopTimeoutRef = useRef<number | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [uiScale, setUiScale] = useState(1);
+
+  const currentPrizeConfig = prizesConfig.find(p => p.id === selectedPrize) || prizesConfig[0];
+  const remainingSpins = currentPrizeConfig.maxSpins - spinCounts[selectedPrize];
+
+  const handleSpin = useCallback(() => {
+    console.log("Handle spin clicked", { isSpinning, remainingSpins, selectedPrize, stopRequested });
+
+    if (isSpinning) {
+      if (spinSettings.stopMode !== 'manual') return;
+      if (stopRequested) return;
+      if (autoStopTimeoutRef.current) {
+        window.clearTimeout(autoStopTimeoutRef.current);
+        autoStopTimeoutRef.current = null;
+      }
+      setStopRequested(true);
+      return;
+    }
+
+    if (autoStopTimeoutRef.current) {
+      window.clearTimeout(autoStopTimeoutRef.current);
+      autoStopTimeoutRef.current = null;
+    }
+
+    if (remainingSpins <= 0) {
+      console.log("No remaining spins");
+      setShowWarning(true);
+      setTimeout(() => setShowWarning(false), 3000);
+      return;
+    }
+
+    const candidates = employees.filter(emp => !winners.some(w => w.id === emp.id));
+    
+    if (candidates.length === 0) {
+      console.log("No candidates left");
+      alert("Đã hết nhân viên để quay thưởng!");
+      return;
+    }
+
+    // Use crypto.getRandomValues for better randomness
+    const randomBuffer = new Uint32Array(1);
+    window.crypto.getRandomValues(randomBuffer);
+    const randomIndex = randomBuffer[0] % candidates.length;
+    const winner = candidates[randomIndex];
+    
+    console.log("Winner selected:", winner);
+    
+    setCurrentWinner(winner);
+    setTargetNumber(winner.code);
+    setStopRequested(false);
+    setIsSpinning(true);
+    setShowResult(false);
+
+    if (spinSettings.stopMode === 'auto') {
+      const ms = Math.max(1000, spinSettings.autoStopMs || 3500);
+      autoStopTimeoutRef.current = window.setTimeout(() => {
+        setStopRequested(true);
+      }, ms);
+    }
+  }, [isSpinning, spinSettings, stopRequested, remainingSpins, selectedPrize, employees, winners]);
 
   // Load config and state from localStorage on mount
   useEffect(() => {
@@ -237,6 +297,14 @@ export default function LuckyDraw({ enableConfig = false }: LuckyDrawProps) {
           } else if (control.action === 'SET_VIEW_ALL') {
              setShowAllWinners(control.value);
              if (control.value) setShowSelectedPrizeList(false);
+          } else if (control.action === 'SPIN') {
+             if (!isSpinning && !stopRequested) {
+                handleSpin();
+             }
+          } else if (control.action === 'STOP') {
+             if (isSpinning && !stopRequested) {
+                handleSpin();
+             }
           }
         } catch (error) {
           console.error('Failed to parse game control', error);
@@ -246,7 +314,7 @@ export default function LuckyDraw({ enableConfig = false }: LuckyDrawProps) {
 
     window.addEventListener('storage', handleStorageChange);
     return () => window.removeEventListener('storage', handleStorageChange);
-  }, [isSpinning]);
+  }, [isSpinning, handleSpin, stopRequested]);
 
   useEffect(() => {
     const updateScale = () => {
@@ -270,9 +338,6 @@ export default function LuckyDraw({ enableConfig = false }: LuckyDrawProps) {
     return () => window.removeEventListener('resize', updateScale);
   }, []);
 
-
-  const currentPrizeConfig = prizesConfig.find(p => p.id === selectedPrize) || prizesConfig[0];
-  const remainingSpins = currentPrizeConfig.maxSpins - spinCounts[selectedPrize];
 
   const handleConfigSave = (newConfig: PrizeConfig[]) => {
     setPrizesConfig(newConfig);
@@ -304,6 +369,7 @@ export default function LuckyDraw({ enableConfig = false }: LuckyDrawProps) {
     setStopRequested(false);
     setWinners([]);
     setSpinCounts({
+      GRAND: 0,
       SPECIAL: 0,
       FIRST: 0,
       SECOND: 0,
@@ -322,59 +388,6 @@ export default function LuckyDraw({ enableConfig = false }: LuckyDrawProps) {
     
     setShowResetConfirm(false);
   };
-
-  const handleSpin = useCallback(() => {
-    console.log("Handle spin clicked", { isSpinning, remainingSpins, selectedPrize, stopRequested });
-
-    if (isSpinning) {
-      if (spinSettings.stopMode !== 'manual') return;
-      if (stopRequested) return;
-      if (autoStopTimeoutRef.current) {
-        window.clearTimeout(autoStopTimeoutRef.current);
-        autoStopTimeoutRef.current = null;
-      }
-      setStopRequested(true);
-      return;
-    }
-
-    if (autoStopTimeoutRef.current) {
-      window.clearTimeout(autoStopTimeoutRef.current);
-      autoStopTimeoutRef.current = null;
-    }
-
-    if (remainingSpins <= 0) {
-      console.log("No remaining spins");
-      setShowWarning(true);
-      setTimeout(() => setShowWarning(false), 3000);
-      return;
-    }
-
-    const candidates = employees.filter(emp => !winners.some(w => w.id === emp.id));
-    
-    if (candidates.length === 0) {
-      console.log("No candidates left");
-      alert("Đã hết nhân viên để quay thưởng!");
-      return;
-    }
-
-    const randomIndex = Math.floor(Math.random() * candidates.length);
-    const winner = candidates[randomIndex];
-    
-    console.log("Winner selected:", winner);
-    
-    setCurrentWinner(winner);
-    setTargetNumber(winner.code);
-    setStopRequested(false);
-    setIsSpinning(true);
-    setShowResult(false);
-
-    if (spinSettings.stopMode === 'auto') {
-      const ms = Math.max(1000, spinSettings.autoStopMs || 3500);
-      autoStopTimeoutRef.current = window.setTimeout(() => {
-        setStopRequested(true);
-      }, ms);
-    }
-  }, [isSpinning, spinSettings, stopRequested, remainingSpins, selectedPrize, employees, winners]);
 
   const triggerConfetti = useCallback(() => {
     const duration = 3 * 1000;
@@ -510,7 +523,7 @@ export default function LuckyDraw({ enableConfig = false }: LuckyDrawProps) {
               <div className="grid grid-cols-12 items-center w-full mb-2 px-4">
                 <div className="col-span-12 flex items-center justify-center gap-4">
                   <span className="text-4xl">✈️</span>
-                  <h1 className="text-6xl font-bold text-white drop-shadow-lg tracking-wider font-sans uppercase">
+                  <h1 className="text-6xl font-bold drop-shadow-lg tracking-wider font-sans uppercase text-white">
                     LUCKY DRAW
                   </h1>
                   <span className="text-4xl">✈️</span>
@@ -659,7 +672,7 @@ export default function LuckyDraw({ enableConfig = false }: LuckyDrawProps) {
                             <div
                               className={cn(
                                 "w-8 h-8 rounded-full flex items-center justify-center font-bold text-[10px] text-white shadow-lg",
-                                winner.prize === 'SPECIAL'
+                                (winner.prize === 'SPECIAL' || winner.prize === 'GRAND')
                                   ? "bg-gradient-to-br from-yellow-400 to-orange-500"
                                   : "bg-gradient-to-br from-blue-400 to-blue-600"
                               )}
@@ -914,7 +927,7 @@ export default function LuckyDraw({ enableConfig = false }: LuckyDrawProps) {
                                                 <div className="relative z-10 flex items-center gap-6">
                                                     <div className={cn(
                                                         "w-16 h-16 md:w-20 md:h-20 rounded-full flex items-center justify-center font-bold text-white text-2xl shrink-0 shadow-lg",
-                                                        selectedPrize === 'SPECIAL' ? "bg-yellow-500" : "bg-blue-500"
+                                                        (selectedPrize === 'SPECIAL' || selectedPrize === 'GRAND') ? "bg-yellow-500" : "bg-blue-500"
                                                     )}>
                                                         1
                                                     </div>
@@ -929,7 +942,7 @@ export default function LuckyDraw({ enableConfig = false }: LuckyDrawProps) {
                                                 <div className="mt-6 flex items-center justify-center">
                                                     <span className={cn(
                                                         "inline-block px-6 py-2 rounded-full font-bold uppercase tracking-wider text-white",
-                                                        selectedPrize === 'SPECIAL' ? "bg-yellow-600" : "bg-blue-600"
+                                                        (selectedPrize === 'SPECIAL' || selectedPrize === 'GRAND') ? "bg-yellow-600" : "bg-blue-600"
                                                     )}>
                                                         {PRIZES.find(p => p.id === selectedPrize)?.name}
                                                     </span>
@@ -948,7 +961,7 @@ export default function LuckyDraw({ enableConfig = false }: LuckyDrawProps) {
                                         >
                                             <div className={cn(
                                                 "w-12 h-12 rounded-full flex items-center justify-center font-bold text-white text-lg shrink-0 shadow-lg",
-                                                selectedPrize === 'SPECIAL' ? "bg-yellow-500" : "bg-blue-500"
+                                                (selectedPrize === 'SPECIAL' || selectedPrize === 'GRAND') ? "bg-yellow-500" : "bg-blue-500"
                                             )}>
                                                 {arr.length - idx}
                                             </div>
@@ -1078,14 +1091,14 @@ export default function LuckyDraw({ enableConfig = false }: LuckyDrawProps) {
                 </div>
 
                 {/* Content Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 min-h-0 flex-1">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 min-h-0 flex-1">
                     {prizesConfig.map(prize => {
                         const prizeWinners = winners.filter(w => w.prize === prize.id).reverse();
                         return (
                             <div key={prize.id} className="bg-white/5 rounded-3xl p-6 border border-white/10 flex flex-col h-full overflow-hidden">
                                 <h3 className={cn(
                                     "text-xl font-bold mb-4 text-center border-b border-white/10 pb-4 uppercase shrink-0",
-                                    prize.id === 'SPECIAL' ? "text-yellow-400" : "text-blue-200"
+                                    (prize.id === 'SPECIAL' || prize.id === 'GRAND') ? "text-yellow-400" : "text-blue-200"
                                 )}>
                                     {prize.name}
                                     <span className="block text-sm font-normal text-white/50 mt-1">
@@ -1107,7 +1120,7 @@ export default function LuckyDraw({ enableConfig = false }: LuckyDrawProps) {
                                             >
                                                 <div className={cn(
                                                     "w-8 h-8 rounded-full flex items-center justify-center font-bold text-white text-xs shrink-0",
-                                                    prize.id === 'SPECIAL' ? "bg-yellow-500" : "bg-blue-500"
+                                                    (prize.id === 'SPECIAL' || prize.id === 'GRAND') ? "bg-yellow-500" : "bg-blue-500"
                                                 )}>
                                                     {prizeWinners.length - idx}
                                                 </div>

@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { employees as defaultEmployees, PRIZES, type PrizeType, type Employee, type PrizeConfig } from '@/data/employees';
-import { Settings, Download, RotateCcw, Plus, Trash2, FileSpreadsheet, Search, RefreshCw, Edit2, Check, X, Trophy, AlertTriangle, Gamepad2 } from 'lucide-react';
+import { Settings, Download, RotateCcw, Plus, Trash2, FileSpreadsheet, Search, RefreshCw, Edit2, Check, X, Trophy, AlertTriangle, Gamepad2, ArrowLeft } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { cn } from '@/lib/utils';
 
@@ -371,6 +371,13 @@ export default function AdminDashboard() {
             </div>
             <div className="flex gap-4">
                 <button
+                    onClick={() => window.location.href = '/'}
+                    className="bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-xl font-bold uppercase tracking-wider transition-all flex items-center gap-2"
+                >
+                    <ArrowLeft size={20} />
+                    Quay về Game
+                </button>
+                <button
                     onClick={handleResetGame}
                     className="bg-red-500/10 hover:bg-red-500/20 text-red-400 px-6 py-3 rounded-xl font-bold uppercase tracking-wider transition-all flex items-center gap-2 border border-red-500/20"
                 >
@@ -737,7 +744,7 @@ export default function AdminDashboard() {
 
                     {/* View Controls */}
                     <div className="space-y-6">
-                        <h3 className="text-xl font-bold text-white flex items-center gap-2">
+                        <h3 className="text-xl font-bold text-white flex items-center gap-2 mt-8">
                             <Settings className="text-blue-400" />
                             Điều Khiển Hiển Thị
                         </h3>
